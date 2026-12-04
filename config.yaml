@@ -1,0 +1,395 @@
+# One-Eyed Raven configuration
+# Every source here is a public link (RSS / public JSON). No API keys, no logins.
+
+# ---------------------------------------------------------------------------
+# Alerting rules
+# ---------------------------------------------------------------------------
+alerting:
+  # An incident must be reported by at least this many DISTINCT trusted
+  # outlets (counted by domain) before an email goes out.
+  min_distinct_sources: 2
+  # Only outlets listed under trusted_sources count toward the threshold.
+  require_trusted_sources: true
+  # Reports in the same region within this many hours, with overlapping
+  # incident types or similar headlines, are treated as one incident.
+  cluster_window_hours: 6
+  # Ignore anything published longer ago than this (also keeps the first run quiet).
+  max_item_age_hours: 6
+  # Send a follow-up email when an alerted incident picks up this many more
+  # sources. Set to 0 to disable follow-ups.
+  update_after_new_sources: 3
+  # Delete stored items older than this many days.
+  prune_days: 30
+
+# ---------------------------------------------------------------------------
+# Email (SMTP). Settings come from .env next to this file, using the same
+# names as your other apps:
+#   EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASS, EMAIL_TO
+# EMAIL_TO may be a comma-separated list. The values below are only
+# fallbacks for when an env var is missing.
+# ---------------------------------------------------------------------------
+
+# Path to an existing .env with the EMAIL_* settings (absolute, or relative
+# to this file). Paste it between the quotes, e.g. "/Users/you/project/.env"
+env_file: ""
+
+email:
+  from_name: "One-Eyed Raven"   # sender shows as "One-Eyed Raven" <EMAIL_USER>
+  smtp_host: smtp.gmail.com
+  smtp_port: 465                # 465 = SSL (secure: true), 587 = STARTTLS
+  username: shannonkendall14@gmail.com
+  to_addrs:
+    - shannonkendall14@gmail.com
+  subject_prefix: "[One-Eyed Raven]"
+
+# ---------------------------------------------------------------------------
+# HTTP
+# ---------------------------------------------------------------------------
+http:
+  timeout_seconds: 20
+  # weather.gov asks clients to identify themselves; add contact info if you like.
+  user_agent: "one-eyed-raven/0.1 (personal alerting script)"
+  max_workers: 8
+
+# State
+database: incident_watch.db
+
+# ---------------------------------------------------------------------------
+# Regions. Aliases are case-insensitive whole-phrase matches against the
+# headline + start of the summary. "exclude" phrases are removed before
+# matching (so "Brooklyn Nets" doesn't count as Brooklyn).
+# search_terms are used to build the Google News query for the region.
+# lat/lon are used for National Weather Service alerts.
+# ---------------------------------------------------------------------------
+regions:
+  - name: Port Austin, MI
+    search_terms: ["Port Austin", "Huron County Michigan"]
+    lat: 44.0436
+    lon: -82.9927
+    aliases:
+      - Port Austin
+      - Grindstone City
+      - Huron County, Michigan
+      - Huron County, Mich
+    exclude: []
+
+  - name: Lake Orion, MI
+    search_terms: ["Lake Orion", "Orion Township"]
+    lat: 42.7845
+    lon: -83.2397
+    aliases:
+      - Lake Orion
+      - Orion Township
+      - Orion Twp
+    exclude: []
+
+  - name: Auburn Hills, MI
+    search_terms: ["Auburn Hills"]
+    lat: 42.6875
+    lon: -83.2341
+    aliases:
+      - Auburn Hills
+      - Great Lakes Crossing
+    exclude: []
+
+  - name: Brooklyn, NY
+    search_terms: ["Brooklyn"]
+    lat: 40.6782
+    lon: -73.9442
+    aliases:
+      - Brooklyn
+      - Williamsburg, Brooklyn
+      - Bushwick
+      - Bed-Stuy
+      - Bedford-Stuyvesant
+      - Crown Heights
+      - Flatbush
+      - Park Slope
+      - Sunset Park
+      - Bay Ridge
+      - Coney Island
+      - Brownsville
+      - East New York
+      - Canarsie
+      - Greenpoint
+      - Red Hook
+      - Borough Park
+      - Bensonhurst
+      - Sheepshead Bay
+      - DUMBO
+    exclude:
+      - Brooklyn Nets
+      - Brooklyn Center
+      - Brooklyn Park
+      - Brooklyn, Michigan
+      - Brooklyn, Mich
+      - Brooklyn, Ohio
+      - Brooklyn Beckham
+      - Brooklyn Decker
+
+  - name: Queens, NY
+    search_terms: ["Queens", "Astoria", "Flushing", "Jamaica Queens"]
+    lat: 40.7282
+    lon: -73.7949
+    aliases:
+      - Queens
+      - Astoria
+      - Long Island City
+      - Jackson Heights
+      - Elmhurst
+      - Far Rockaway
+      - Rockaways
+      - Ozone Park
+      - Woodhaven
+      - Flushing, Queens
+      - Jamaica, Queens
+      - Forest Hills, Queens
+      - Corona, Queens
+      - JFK Airport
+      - LaGuardia
+    exclude:
+      - drag queens
+      - beauty queens
+      - prom queens
+      - Queens University
+      - Queens of the Stone Age
+      - Queens Park
+      - Astoria, Oregon
+      - Astoria, Ore
+
+  - name: Manhattan, NY
+    search_terms: ["Manhattan", "Harlem", "Midtown Manhattan"]
+    lat: 40.7831
+    lon: -73.9712
+    aliases:
+      - Manhattan
+      - Harlem
+      - Midtown Manhattan
+      - Times Square
+      - Lower East Side
+      - Upper East Side
+      - Upper West Side
+      - East Village
+      - Greenwich Village
+      - West Village
+      - Financial District
+      - Tribeca
+      - Washington Heights
+      - Inwood
+      - Hell's Kitchen
+      - Chinatown, Manhattan
+      - Chelsea, Manhattan
+    exclude:
+      - Manhattan Beach
+      - Manhattan, Kansas
+      - Manhattan, Kan
+      - Manhattan, KS
+      - Manhattan, Ill
+      - Manhattan, Montana
+      - Manhattan Project
+      - Manhattan clam chowder
+
+# ---------------------------------------------------------------------------
+# Incident types. Patterns are Python regular expressions (case-insensitive)
+# matched against the headline + start of summary. Keep them aimed at
+# LARGE-SCALE events; single routine incidents are deliberately not matched.
+# ---------------------------------------------------------------------------
+categories:
+  active_threat:
+    label: Active shooter / armed threat
+    patterns:
+      - '\bactive[- ]shooters?\b'
+      - '\bgunm[ae]n\b'
+      - '\bmass shootings?\b'
+      - '\bshooting spree\b'
+      - '\bstabbing spree\b'
+      - '\bhostages?\b'
+      - '\bbarricaded\b'
+      - '\bstandoff\b'
+      - '\bshelter[- ]in[- ]place\b'
+      - '\block(?:ed)?[- ]?down\b'
+  mass_casualty:
+    label: Multiple casualties
+    patterns:
+      - '\b(?:[3-9]|\d{2,}|three|four|five|six|seven|eight|nine|ten|dozens?|several|multiple)\s+(?:people\s+|persons\s+|victims\s+|others\s+)?(?:shot|killed|dead|wounded|injured|hurt|hospitalized)\b'
+      - '\bkill(?:s|ed|ing)?\s+(?:at least\s+)?(?:[3-9]|\d{2,}|three|four|five|six|seven|eight|nine|ten|dozens?|several|multiple)\b'
+      - '\bmass[- ]casualty\b'
+  major_fire:
+    label: Major / multi-building fire
+    patterns:
+      - '\b(?:[3-9]|three|four|five|six|seven)[- ]alarm\b'
+      - '\bmulti(?:ple)?[- ]alarm\b'
+      - '\bmulti[- ](?:building|structure)\b'
+      - '\b(?:several|multiple|\d+|two|three|four|five|six)\s+(?:buildings|homes|houses|businesses|structures|stores|apartment buildings)\b.*\b(?:fire|blaze|burn|flames)'
+      - '\b(?:fire|blaze|flames)\b.*\b(?:several|multiple|\d+|two|three|four|five|six)\s+(?:buildings|homes|houses|businesses|structures|stores)\b'
+      - '\b(?:massive|major|huge|raging|wind[- ]driven|towering)\s+(?:fire|blaze)\b'
+      - '\binferno\b'
+  explosion_collapse:
+    label: Explosion / building collapse
+    patterns:
+      - '\bexplosions?\b'
+      - '\bexplode[sd]?\b'
+      - '\b(?:gas|building|massive|deadly|huge)\s+blast\b'
+      - '\b(?:building|partial|structural|crane|scaffolding|parking garage)\s+collapses?\b'
+      - '\bcollapsed?\s+(?:building|garage|structure)\b'
+  hazmat_evacuation:
+    label: Hazmat / evacuation
+    patterns:
+      - '\bhazmat\b'
+      - '\bhazardous materials?\b'
+      - '\bchemical (?:leak|spill|release|fire)\b'
+      - '\b(?:ammonia|chlorine) leak\b'
+      - '\bevacuat(?:e|ed|es|ing|ion|ions)\b'
+      - '\bderail(?:s|ed|ment)\b'
+  terror_attack:
+    label: Possible attack
+    patterns:
+      - '\bterror(?:ism|ist)? attack\b'
+      - '\bbomb(?:ing|s)?\b(?! threat)'
+      - '\b(?:car|truck|vehicle|driver)\s+(?:rams|rammed|plows|plowed|slams|slammed)\s+into\s+(?:a\s+)?(?:crowd|pedestrians|people)\b'
+  severe_weather:
+    label: Tornado / extreme weather
+    patterns:
+      - '\btornado(?:es)?\b'
+      - '\bextreme wind\b'
+
+# Headlines matching any of these are ignored (court coverage, retrospectives, etc.)
+exclusions:
+  - '\bsentenc(?:e|ed|es|ing)\b'
+  - '\bconvict(?:ed|ion)\b'
+  - '\bplead(?:s|ed)?\b'
+  - '\bpled\b'
+  - '\btrial\b'
+  - '\bindict(?:ed|ment)\b'
+  - '\blawsuits?\b'
+  - '\banniversary\b'
+  - '\byears? (?:ago|later|after)\b'
+  - '\bremember(?:s|ing|ed)?\b'
+  - '\bmemorial\b'
+  - '\bdrills?\b'
+  - '\b(?:movie|film|tv series|podcast|documentary|book)\b'
+  - '\bopinion\b'
+  - '\bobituary\b'
+  - '\bfire (?:sale|coach|manager)\b'
+  - '\bfires? (?:coach|manager|ceo|staff|employees?)\b'
+
+# ---------------------------------------------------------------------------
+# Trusted outlets. Only these count toward min_distinct_sources.
+# Matched by domain suffix of the article's source.
+# ---------------------------------------------------------------------------
+trusted_sources:
+  # Official
+  - { name: National Weather Service, domain: weather.gov }
+  - { name: NYC.gov, domain: nyc.gov }
+  - { name: Michigan.gov, domain: michigan.gov }
+  # Wire / national
+  - { name: Associated Press, domain: apnews.com }
+  - { name: Reuters, domain: reuters.com }
+  - { name: NPR, domain: npr.org }
+  - { name: CNN, domain: cnn.com }
+  - { name: NBC News, domain: nbcnews.com }
+  - { name: ABC News, domain: abcnews.go.com }
+  - { name: CBS News, domain: cbsnews.com }
+  - { name: Fox News, domain: foxnews.com }
+  - { name: New York Times, domain: nytimes.com }
+  - { name: Washington Post, domain: washingtonpost.com }
+  - { name: Wall Street Journal, domain: wsj.com }
+  - { name: USA Today, domain: usatoday.com }
+  # New York
+  - { name: NBC New York, domain: nbcnewyork.com }
+  - { name: ABC7 New York, domain: abc7ny.com }
+  - { name: PIX11, domain: pix11.com }
+  - { name: Fox 5 New York, domain: fox5ny.com }
+  - { name: NY1 / Spectrum News, domain: ny1.com }
+  - { name: Gothamist, domain: gothamist.com }
+  - { name: New York Post, domain: nypost.com }
+  - { name: New York Daily News, domain: nydailynews.com }
+  - { name: amNY, domain: amny.com }
+  - { name: Brooklyn Paper, domain: brooklynpaper.com }
+  - { name: QNS, domain: qns.com }
+  - { name: Brooklyn Eagle, domain: brooklyneagle.com }
+  - { name: THE CITY, domain: thecity.nyc }
+  - { name: Patch, domain: patch.com }
+  - { name: News 12, domain: news12.com }
+  - { name: CBS New York, domain: cbsnews.com }
+  # Michigan
+  - { name: Detroit Free Press, domain: freep.com }
+  - { name: Detroit News, domain: detroitnews.com }
+  - { name: WXYZ Detroit, domain: wxyz.com }
+  - { name: WDIV ClickOnDetroit, domain: clickondetroit.com }
+  - { name: FOX 2 Detroit, domain: fox2detroit.com }
+  - { name: CBS Detroit, domain: cbsnews.com }
+  - { name: WWJ, domain: audacy.com }
+  - { name: MLive, domain: mlive.com }
+  - { name: Oakland Press, domain: theoaklandpress.com }
+  - { name: Huron Daily Tribune, domain: michigansthumb.com }
+  - { name: WNEM, domain: wnem.com }
+  - { name: Bridge Michigan, domain: bridgemi.com }
+
+# ---------------------------------------------------------------------------
+# Sources
+# ---------------------------------------------------------------------------
+# Google News RSS search, one query per region (aggregates many outlets and
+# reports each article's original publisher).
+google_news:
+  enabled: true
+  # Incident keywords OR'd into each region's query.
+  keywords:
+    [
+      fire,
+      blaze,
+      shooting,
+      gunman,
+      shooter,
+      explosion,
+      collapse,
+      evacuation,
+      evacuated,
+      hostage,
+      lockdown,
+      killed,
+      hazmat,
+      tornado,
+    ]
+  # If a headline doesn't name the region itself, still attribute it to the
+  # region that was searched for (Google matched it in the article body).
+  trust_query_region: true
+
+# National Weather Service active alerts for each region's lat/lon. Besides
+# weather, NWS relays civil-authority messages (shelter in place, evacuations,
+# law enforcement warnings). Maps NWS event name -> category above.
+nws:
+  enabled: true
+  events:
+    Civil Emergency Message: active_threat
+    Law Enforcement Warning: active_threat
+    Shelter In Place Warning: hazmat_evacuation
+    Evacuation Immediate: hazmat_evacuation
+    Hazardous Materials Warning: hazmat_evacuation
+    Fire Warning: major_fire
+    Tornado Warning: severe_weather
+    Extreme Wind Warning: severe_weather
+
+# Direct outlet RSS feeds. Region is inferred from the text.
+feeds:
+  - { name: Gothamist, url: "https://gothamist.com/feed" }
+  - { name: NBC New York, url: "https://www.nbcnewyork.com/?rss=y" }
+  - { name: PIX11, url: "https://pix11.com/feed/" }
+  - { name: ABC7 New York, url: "https://abc7ny.com/feed/" }
+  - { name: New York Post Metro, url: "https://nypost.com/metro/feed/" }
+  - { name: amNY, url: "https://www.amny.com/feed/" }
+  - { name: Brooklyn Paper, url: "https://www.brooklynpaper.com/feed/" }
+  - { name: QNS, url: "https://qns.com/feed/" }
+  - {
+      name: FOX 2 Detroit,
+      url: "https://www.fox2detroit.com/rss/category/news",
+    }
+  - {
+      name: WDIV ClickOnDetroit,
+      url: "https://www.clickondetroit.com/arc/outboundfeeds/rss/?outputType=xml",
+    }
+  - { name: WXYZ Detroit, url: "https://www.wxyz.com/index.rss" }
+  - {
+      name: MLive,
+      url: "https://www.mlive.com/arc/outboundfeeds/rss/?outputType=xml",
+    }

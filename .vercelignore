@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+logs/
+launchd/
+tests/
+.venv/
+.pytest_cache/
+__pycache__/
+*.egg-info/
+.vscode/
+.DS_Store

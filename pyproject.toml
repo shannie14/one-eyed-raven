@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "one-eyed-raven"
+version = "0.1.0"
+description = "One-Eyed Raven watches public news feeds for corroborated large-scale incidents and sends email alerts."
+requires-python = ">=3.10"
+dependencies = [
+  "feedparser>=6.0",
+  "fastapi>=0.115",
+  "psycopg[binary]>=3.2",
+  "requests>=2.31",
+  "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+one-eyed-raven = "incident_watch.cli:main"
+incident-watch = "incident_watch.cli:main"
+
+[tool.setuptools]
+packages = ["incident_watch"]
